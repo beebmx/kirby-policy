@@ -7,22 +7,25 @@ use Kirby\Cms\App as Kirby;
 use Kirby\Cms\Role;
 use Kirby\Cms\User;
 use Kirby\Data\Data;
+use Kirby\Exception\NotFoundException;
 use Kirby\Toolkit\Collection;
 
 class Blueprints
 {
+    public const DENIED = "\0policy:denied";
+
     protected Collection $files;
 
     protected string $base;
 
     protected Role $role;
 
-    public function __construct(protected Kirby $kirby)
+    public function __construct(protected Kirby $kirby, ?array $files = null)
     {
         $this->base = $this->kirby->roots()->blueprints();
 
         $this->files = new Collection(
-            (new Reader($this->kirby))
+            $files ?? (new Reader($this->kirby))
                 ->exclude(
                     $this->kirby->option('beebmx.policy.excluded', 'users')
                 )->get()
@@ -53,16 +56,29 @@ class Blueprints
     public function content(): array
     {
         return $this->files
+            ->map(fn ($file) => $this->restrict($file))
             ->map(fn ($file) => static::map($file,
                 fn ($content, $key) => $this->parse($content, $key)
             ))->map(fn ($file) => $this->sanitized($file))->toArray();
     }
 
-    public function parse($content, $key): array|string|null
+    public function restrict(array $blueprint): array
+    {
+        if (! $this->hasPolicy($blueprint)) {
+            return $blueprint;
+        }
+
+        $allowed = $this->can($blueprint['policy']);
+        unset($blueprint['policy']);
+
+        // A denied blueprint keeps its settings (title, options, status...)
+        return $allowed ? $blueprint : array_diff_key($blueprint, array_flip(['tabs', 'columns', 'sections', 'fields']));
+    }
+
+    public function parse($content, $key): mixed
     {
         return match (true) {
-            is_array($content) && array_key_exists('policy', $content) && $this->can($content['policy']) => $content,
-            is_array($content) && array_key_exists('policy', $content) && ! $this->can($content['policy']) => null,
+            is_array($content) && $this->hasPolicy($content) && ! $this->can($content['policy']) => static::DENIED,
             is_array($content) && $key !== 'policy' => static::map($content, fn ($c, $k) => $this->parse($c, $k)),
             default => $content,
         };
@@ -71,25 +87,34 @@ class Blueprints
     public function sanitized(array $content): array
     {
         foreach ($content as $key => &$value) {
-            if (is_array($value)) {
+            if ($value === static::DENIED) {
+                unset($content[$key]);
+            } elseif (is_array($value)) {
+                $original = $value;
                 $value = $this->sanitized($value);
-                if (empty($value)) {
+
+                if (empty($value) && ! empty($original)) {
                     unset($content[$key]);
                 }
-                if (array_key_exists('policy', $value)) {
+
+                if ($this->hasPolicy($value)) {
                     unset($value['policy']);
                 }
-            } elseif ($content[$key] === null) {
-                unset($content[$key]);
             }
         }
 
         return $content;
     }
 
-    public function can(string|array $policy): bool
+    public function can(string|array|null $policy): bool
     {
-        return $policy === $this->role->name() || is_array($policy) && in_array($this->role->name(), $policy);
+        return $policy === $this->role->name() || is_array($policy) && in_array($this->role->name(), $policy, true);
+    }
+
+    public function hasPolicy(array $content): bool
+    {
+        return array_key_exists('policy', $content)
+            && (is_null($content['policy']) || is_string($content['policy']) || is_array($content['policy']) && array_is_list($content['policy']));
     }
 
     public static function filter($array, callable $callback): array
@@ -126,5 +151,31 @@ class Blueprints
             ->load()
             ->withRole($user->role())
             ->content();
+    }
+
+    public static function lazy(Kirby $kirby): array
+    {
+        $files = (new Reader($kirby))
+            ->exclude($kirby->option('beebmx.policy.excluded', 'users'))
+            ->get();
+
+        $files = static::filter($files, fn ($file, $name) => ! str_starts_with($name, 'users/'));
+
+        return static::map($files, fn ($file, $name) => fn () => static::resolve($name, $file, $kirby));
+    }
+
+    public static function resolve(string $name, string $file, ?Kirby $kirby = null): array
+    {
+        $app = $kirby ?? kirby();
+        $user = $app->user();
+
+        if (empty($user) || ! (new Profiles($app))->get()->has($user->role()->name())) {
+            throw new NotFoundException("The blueprint \"{$name}\" has no policy for the current user");
+        }
+
+        return (new static($app, [$name => $file]))
+            ->load()
+            ->withRole($user->role())
+            ->content()[$name];
     }
 }

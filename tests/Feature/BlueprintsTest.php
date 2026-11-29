@@ -75,7 +75,7 @@ test('pages/complex for role', function (string $role) {
             fn ($page) => $page
                 ->toHaveKey('tabs.content.columns.main.sections.content.fields.editor')
                 ->toHaveKey('tabs.content.columns.main.sections.content.fields.mixed')
-                ->not()->toHaveKey('adminOnly')
-                ->not()->toHaveKey('tabs.content.columns.main.sections.content.admin')
+                ->not()->toHaveKey('tabs.adminOnly')
+                ->not()->toHaveKey('tabs.content.columns.main.sections.content.fields.admin')
         );
 })->with([['admin'], ['editor']]);

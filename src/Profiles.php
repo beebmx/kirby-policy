@@ -18,14 +18,14 @@ class Profiles
     {
         $this->suffix = $this->kirby->option('beebmx.policy.suffix', 'policy');
 
-        $this->roles = Roles::load($this->kirby->roots()->roles());
+        $this->roles = $this->kirby->roles();
     }
 
     public function get(): Roles|Collection
     {
         return $this->roles
             ->filter(
-                fn (Role $role) => ! Str::endsWith($role->name(), $this->suffix)
+                fn (Role $role) => ! Str::endsWith($role->name(), ".{$this->suffix}")
             )->filter(
                 fn (Role $role) => $role->permissions()->for('access', 'panel')
             );

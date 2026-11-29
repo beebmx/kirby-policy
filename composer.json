@@ -1,9 +1,9 @@
 {
     "name": "beebmx/kirby-policy",
-	"version": "1.2.1",
+    "version": "2.0.0",
     "description": "Blueprint Policies for Kirby",
     "license": "MIT",
-	"type": "kirby-plugin",
+    "type": "kirby-plugin",
     "keywords": [
         "security",
         "policy",
@@ -11,7 +11,8 @@
         "kirby",
         "kirby-plugin",
         "kirby4",
-        "kirby5"
+        "kirby5",
+        "kirby6"
     ],
     "authors": [
         {
@@ -19,25 +20,24 @@
             "homepage": "https://beeb.mx"
         }
     ],
-	"require": {
-        "php": "^8.2",
-		"getkirby/composer-installer": "^1.1"
-	},
-	"require-dev": {
-        "getkirby/cms": "^4.0|^5.0",
-        "laravel/pint": "^1.10",
-        "pestphp/pest": "^3.0",
-        "spatie/ray": "^1.40"
+    "require": {
+        "php": "^8.4",
+        "getkirby/composer-installer": "^1.2.1"
     },
-	"config": {
+    "require-dev": {
+        "getkirby/cms": "^4.0 || ^5.0 || ^6.0",
+        "laravel/pint": "^1.0",
+        "pestphp/pest": "^5.0"
+    },
+    "config": {
         "optimize-autoloader": true,
         "preferred-install": "dist",
         "sort-packages": true,
-		"allow-plugins": {
+        "allow-plugins": {
             "getkirby/composer-installer": true,
             "pestphp/pest-plugin": true
         }
-	},
+    },
     "autoload": {
         "psr-4": {
             "Beebmx\\KirbyPolicy\\": "src/"
@@ -52,5 +52,11 @@
         "test": "vendor/bin/pest"
     },
     "minimum-stability": "dev",
-    "prefer-stable": true
+    "prefer-stable": true,
+    "extra": {
+        "kirby-cms-path": false,
+        "kirby": {
+            "compatible": "^4.0 || ^5.0 || ^6.0"
+        }
+    }
 }

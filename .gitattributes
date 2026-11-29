@@ -5,7 +5,7 @@
 
 # Tests
 /tests export-ignore
-phpunit.xml.dist export-ignore
+phpunit.dist.xml export-ignore
 
 # Others
 .editorconfig export-ignore

@@ -1,0 +1,22 @@
+title:
+  en: Article
+  de: Artikel
+
+fields:
+  summary:
+    label:
+      en: Summary
+      de: Zusammenfassung
+    type: textarea
+
+  internal:
+    label:
+      en: Internal notes
+      de: Interne Notizen
+    type: textarea
+    translate: false
+    policy: admin
+
+  seo:
+    label: tests.plugin.label
+    type: text

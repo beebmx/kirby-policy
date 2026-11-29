@@ -1,6 +1,7 @@
 <?php
 
 use Kirby\Cms\App as Kirby;
+use Tests\TestCase;
 
 /*
 |--------------------------------------------------------------------------
@@ -13,7 +14,7 @@ use Kirby\Cms\App as Kirby;
 |
 */
 
-pest()->uses(Tests\TestCase::class)->in('Feature', 'Unit');
+pest()->uses(TestCase::class)->in('Feature', 'Unit');
 
 /*
 |--------------------------------------------------------------------------
