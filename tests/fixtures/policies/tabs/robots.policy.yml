@@ -1,0 +1,6 @@
+label: Robots
+
+fields:
+  robots:
+    type: text
+    policy: admin

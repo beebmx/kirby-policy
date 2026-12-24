@@ -12,7 +12,9 @@ use Kirby\Toolkit\Collection;
 
 class Blueprints
 {
-    public const DENIED = "\0policy:denied";
+    public const string DENIED = "\0policy:denied";
+
+    protected static bool $complete = false;
 
     protected Collection $files;
 
@@ -25,7 +27,7 @@ class Blueprints
         $this->base = $this->kirby->roots()->blueprints();
 
         $this->files = new Collection(
-            $files ?? (new Reader($this->kirby))
+            $files ?? new Reader($this->kirby)
                 ->exclude(
                     $this->kirby->option('beebmx.policy.excluded', 'users')
                 )->get()
@@ -155,21 +157,54 @@ class Blueprints
 
     public static function lazy(Kirby $kirby): array
     {
+        $files = static::registered($kirby);
+
+        $replaced = $kirby->extensions('blueprints');
+
+        return static::map($files, fn ($file, $name) => fn () => static::resolve($name, $file, $kirby, $replaced[$name] ?? null));
+    }
+
+    public static function registered(Kirby $kirby): array
+    {
         $files = (new Reader($kirby))
             ->exclude($kirby->option('beebmx.policy.excluded', 'users'))
             ->get();
 
-        $files = static::filter($files, fn ($file, $name) => ! str_starts_with($name, 'users/'));
-
-        return static::map($files, fn ($file, $name) => fn () => static::resolve($name, $file, $kirby));
+        return static::filter($files, fn ($file, $name) => ! str_starts_with($name, 'users/'));
     }
 
-    public static function resolve(string $name, string $file, ?Kirby $kirby = null): array
+    public static function complete(Kirby $kirby, string $class, callable $callback): mixed
+    {
+        $loaded = $class::$loaded;
+        $complete = static::$complete;
+
+        $class::$loaded = array_diff_key($loaded, static::registered($kirby));
+        static::$complete = true;
+
+        try {
+            return $callback();
+        } finally {
+            $class::$loaded = $loaded;
+            static::$complete = $complete;
+        }
+    }
+
+    public static function resolve(string $name, string $file, ?Kirby $kirby = null, mixed $replaced = null): array
     {
         $app = $kirby ?? kirby();
+
+        if (static::$complete) {
+            return Data::read($app->roots()->blueprints().'/'.$file);
+        }
+
         $user = $app->user();
 
         if (empty($user) || ! (new Profiles($app))->get()->has($user->role()->name())) {
+            // Kirby needs some blueprints without a user (e.g. "site" in the Panel login)
+            if ($replaced !== null) {
+                return static::replaced($replaced, $app);
+            }
+
             throw new NotFoundException("The blueprint \"{$name}\" has no policy for the current user");
         }
 
@@ -177,5 +212,14 @@ class Blueprints
             ->load()
             ->withRole($user->role())
             ->content()[$name];
+    }
+
+    protected static function replaced(mixed $blueprint, Kirby $kirby): array
+    {
+        if (is_callable($blueprint)) {
+            $blueprint = $blueprint($kirby);
+        }
+
+        return is_string($blueprint) ? Data::read($blueprint) : $blueprint;
     }
 }

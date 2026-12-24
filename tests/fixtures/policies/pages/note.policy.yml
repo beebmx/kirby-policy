@@ -1,0 +1,13 @@
+title: Note
+
+fields:
+  text:
+    type: text
+
+  internalNotes:
+    type: text
+    policy: admin
+
+  published_on:
+    type: text
+    policy: admin

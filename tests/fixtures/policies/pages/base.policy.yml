@@ -1,0 +1,9 @@
+title: Base
+
+fields:
+  description:
+    type: text
+
+  secret:
+    type: text
+    policy: admin

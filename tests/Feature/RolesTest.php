@@ -3,8 +3,11 @@
 use Beebmx\KirbyPolicy\Blueprints;
 use Kirby\Cms\User;
 
+// The app goes first: without one, a new user makes Kirby create its own, with its error handlers
 it('wont return any blueprint for invalid role', function ($role) {
-    expect(Blueprints::for(new User(['role' => $role]), App()))
+    $kirby = App();
+
+    expect(Blueprints::for(new User(['role' => $role]), $kirby))
         ->toBeArray()
         ->toHaveCount(0);
 })->with([
@@ -15,7 +18,9 @@ it('wont return any blueprint for invalid role', function ($role) {
 ]);
 
 it('return an array with blueprints for given user', function ($role) {
-    expect(Blueprints::for(new User(['role' => $role]), App()))
+    $kirby = App();
+
+    expect(Blueprints::for(new User(['role' => $role]), $kirby))
         ->toBeArray()
         ->toHaveCount(4);
 })->with([

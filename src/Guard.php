@@ -3,7 +3,8 @@
 namespace Beebmx\KirbyPolicy;
 
 use Kirby\Cms\ModelWithContent;
-use Kirby\Data\Data;
+use Kirby\Data\Txt;
+use Kirby\Exception\NotFoundException;
 use Kirby\Exception\PermissionException;
 use Kirby\Toolkit\Str;
 
@@ -20,18 +21,36 @@ class Guard
 
     public static function create(ModelWithContent $model): void
     {
-        foreach (static::hidden($model) as $field) {
-            if ($model->content()->get($field)->isNotEmpty()) {
-                throw new PermissionException("You are not allowed to change the \"{$field}\" field");
+        $hidden = static::names(static::hidden($model));
+
+        foreach ($model->content()->toArray() as $key => $value) {
+            $field = $hidden[static::name($key)] ?? null;
+
+            if ($field !== null && $model->content()->get($key)->isNotEmpty()) {
+                static::deny($field);
             }
         }
     }
 
     public static function update(ModelWithContent $model, array $strings, ?string $languageCode = null): void
     {
-        foreach (static::hidden($model) as $field) {
-            if (array_key_exists($field, $strings) && (is_array($strings[$field]) || (string) $strings[$field] !== (string) $model->content($languageCode)->get($field)->value())) {
-                throw new PermissionException("You are not allowed to change the \"{$field}\" field");
+        $hidden = static::names(static::hidden($model));
+
+        if (empty($hidden)) {
+            return;
+        }
+
+        $current = [];
+
+        foreach ($model->content($languageCode)->toArray() as $key => $value) {
+            $current[static::name($key)] = $value;
+        }
+
+        foreach ($strings as $key => $value) {
+            $name = static::name($key);
+
+            if (isset($hidden[$name]) && (is_array($value) || (string) $value !== (string) ($current[$name] ?? ''))) {
+                static::deny($hidden[$name]);
             }
         }
     }
@@ -45,18 +64,32 @@ class Guard
         }
 
         $blueprint = $model->blueprint();
-        $file = (new Reader($kirby))->exclude($kirby->option('beebmx.policy.excluded', 'users'))->get()[$blueprint->name()] ?? null;
 
-        if ($file === null) {
+        try {
+            $complete = Blueprints::complete($kirby, $blueprint::class, fn () => new ($blueprint::class)([
+                ...$blueprint::load($blueprint->name()),
+                'model' => $model,
+            ])->fields());
+        } catch (NotFoundException) {
+            // Blueprints without a file (e.g. the default one of the users)
             return [];
         }
 
-        $complete = new ($blueprint::class)([
-            ...Data::read($kirby->roots()->blueprints().'/'.$file),
-            'model' => $model,
-            'name' => $blueprint->name(),
-        ]);
+        return array_diff(array_keys($complete), array_keys($blueprint->fields()));
+    }
 
-        return array_diff(array_keys($complete->fields()), array_keys($blueprint->fields()));
+    protected static function deny(string $field): never
+    {
+        throw new PermissionException("You are not allowed to change the \"{$field}\" field");
+    }
+
+    protected static function names(array $fields): array
+    {
+        return array_combine(array_map(static::name(...), $fields), $fields);
+    }
+
+    protected static function name(string|int $field): string
+    {
+        return (string) array_key_first(Txt::decode(Txt::encode([$field => '-'])));
     }
 }

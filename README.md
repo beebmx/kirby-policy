@@ -192,7 +192,7 @@ tabs:
 
 The section-based example above remains available for Kirby 4 and 5. Kirby 6 also converts legacy sections automatically; see the [Kirby 6 migration guide](https://getkirby.com/docs/guide/updates/update-to-v6/site-developers#blueprints).
 
-Policies on nested elements are evaluated even when a parent element also has a policy. Boolean and numeric blueprint values retain their original types, and empty values (e.g. `options: []`) are kept. Elements left empty because all their children are hidden (e.g. a tab) are removed.
+Policies on nested elements are evaluated even when a parent element also has a policy. Boolean and numeric blueprint values retain their original types, and empty values (e.g. `options: []`) are kept. Elements left empty because all their children are hidden are removed, unless they have other properties (e.g. the `label` of a tab): add the policy to them too.
 
 ### Multi-language
 

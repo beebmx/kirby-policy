@@ -1,0 +1,5 @@
+title: Policy default
+
+fields:
+  text:
+    type: text

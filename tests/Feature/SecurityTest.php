@@ -3,7 +3,6 @@
 use Beebmx\KirbyPolicy\Guard;
 use Kirby\Api\Controller\Changes;
 use Kirby\Cms\App as Kirby;
-use Kirby\Cms\Blueprint;
 use Kirby\Exception\PermissionException;
 use Kirby\Filesystem\Dir;
 use Kirby\Filesystem\F;
@@ -18,32 +17,6 @@ beforeEach(function () {
 afterEach(function () {
     Dir::remove($this->root);
 });
-
-function AppAs(string $root, string $user): Kirby
-{
-    Kirby::$enableWhoops = false;
-
-    if (! method_exists('Kirby\\Blueprint\\Blueprint', 'reset')) {
-        Blueprint::$loaded = [];
-    }
-
-    $kirby = new Kirby([
-        'roots' => [
-            'index' => $root,
-            'base' => $base = dirname(__DIR__, 2),
-            'content' => $root.'/content',
-            'accounts' => $root.'/accounts',
-            'sessions' => $root.'/sessions',
-            'blueprints' => $base.'/tests/blueprints',
-            'roles' => $base.'/tests/blueprints/users',
-            'plugins' => $base.'/tests/fixtures/plugins',
-        ],
-    ]);
-
-    $kirby->impersonate($user);
-
-    return $kirby;
-}
 
 it('resolves the policy blueprints for the current user', function () {
     $kirby = AppAs($this->root, 'editor@example.com');
@@ -129,4 +102,96 @@ it('changes every field for the kirby super user', function () {
     AppAs($this->root, 'kirby')->page('note')->update(['private' => 'Changed']);
 
     expect(F::read($this->root.'/content/note/editor.txt'))->toContain('Private: Changed');
+});
+
+it('wont change a hidden field with another spelling of its name', function (string $key, string $field) {
+    F::write($file = $this->root.'/content/note/note.txt', "Title: Note\n\n----\n\nPublished-on: Original\n\n----\n\nInternalnotes: Original\n");
+
+    $page = AppAs($this->root, 'editor@example.com', dirname(__DIR__).'/fixtures/policies')->page('note');
+
+    expect(fn () => $page->update([$key => 'Changed']))
+        ->toThrow(PermissionException::class, "You are not allowed to change the \"{$field}\" field")
+        ->and(F::read($file))->not->toContain('Changed');
+})->with('spellings')->skip(
+    version_compare(Kirby::version(), '4.9.8', '<'),
+    'Requires Kirby 4.9.8+ to run after other tests that throw in hooks'
+);
+
+it('wont create a page with another spelling of a hidden field', function (string $key, string $field) {
+    $site = AppAs($this->root, 'editor@example.com', dirname(__DIR__).'/fixtures/policies')->site();
+
+    expect(fn () => $site->createChild(['slug' => 'new', 'template' => 'note', 'content' => ['title' => 'New', $key => 'Set']]))
+        ->toThrow(PermissionException::class, "You are not allowed to change the \"{$field}\" field");
+})->with('spellings')->skip(
+    version_compare(Kirby::version(), '4.9.8', '<'),
+    'Requires Kirby 4.9.8+ to run after other tests that throw in hooks'
+);
+
+dataset('spellings', [
+    ['internalNotes', 'internalNotes'],
+    ['internalnotes', 'internalNotes'],
+    ['INTERNALNOTES', 'internalNotes'],
+    ['published_on', 'published_on'],
+    ['published-on', 'published_on'],
+    ['Published On', 'published_on'],
+]);
+
+it('changes a field with an uppercase name for the roles of its policy', function () {
+    F::write($file = $this->root.'/content/note/note.txt', "Title: Note\n");
+
+    AppAs($this->root, 'admin@example.com', dirname(__DIR__).'/fixtures/policies')->page('note')->update(['internalNotes' => 'Changed']);
+
+    expect(F::read($file))->toContain('Internalnotes: Changed');
+});
+
+it('keeps the hidden fields with uppercase names when others change', function () {
+    F::write($file = $this->root.'/content/note/note.txt', "Title: Note\n\n----\n\nInternalnotes: Original\n");
+
+    AppAs($this->root, 'editor@example.com', dirname(__DIR__).'/fixtures/policies')->page('note')->update(['text' => 'Edited']);
+
+    expect(F::read($file))
+        ->toContain('Text: Edited')
+        ->toContain('Internalnotes: Original');
+});
+
+it('protects the fields hidden in another policy file', function (string $template, string $field) {
+    F::write($file = $this->root."/content/test/{$template}.txt", "Title: Test\n");
+    $blueprints = dirname(__DIR__).'/fixtures/policies';
+
+    expect(fn () => AppAs($this->root, 'editor@example.com', $blueprints)->page('test')->update([$field => 'Changed']))
+        ->toThrow(PermissionException::class, "You are not allowed to change the \"{$field}\" field")
+        ->and(F::read($file))->not->toContain('Changed');
+
+    AppAs($this->root, 'editor@example.com', $blueprints)->page('test')->update(['description' => 'Edited']);
+    AppAs($this->root, 'admin@example.com', $blueprints)->page('test')->update([$field => 'Changed']);
+
+    expect(F::read($file))->toContain('Description: Edited')->toContain('Changed');
+})->with([
+    'tab in a regular blueprint' => ['article', 'robots'],
+    'tab in a policy file' => ['landing', 'robots'],
+    'extended blueprint' => ['child', 'secret'],
+    'policy on an element that has its own policies' => ['nested', 'robots'],
+])->skip(
+    version_compare(Kirby::version(), '4.9.8', '<'),
+    'Requires Kirby 4.9.8+ to run after other tests that throw in hooks'
+);
+
+it('keeps the policies applied after checking the hidden fields', function () {
+    F::write($this->root.'/content/test/article.txt', "Title: Test\n");
+    $kirby = AppAs($this->root, 'editor@example.com', dirname(__DIR__).'/fixtures/policies');
+
+    expect(Guard::hidden($kirby->page('test')))->toContain('robots')
+        ->and($kirby->extension('blueprints', 'tabs/seo')())->not->toHaveKey('fields.robots')
+        ->and($kirby->site()->createChild(['slug' => 'other', 'template' => 'article'])->blueprint()->fields())->not->toHaveKey('robots');
+})->skip(
+    version_compare(Kirby::version(), '4.9.8', '<'),
+    'Requires Kirby 4.9.8+ to run after other tests that throw in hooks'
+);
+
+it('wont protect the fields of a policy file ignored by a regular one', function () {
+    F::write($file = $this->root.'/content/test/twin.txt', "Title: Test\n");
+
+    AppAs($this->root, 'editor@example.com', dirname(__DIR__).'/fixtures/policies')->page('test')->update(['secret' => 'Changed']);
+
+    expect(F::read($file))->toContain('Secret: Changed');
 });

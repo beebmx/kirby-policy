@@ -1,6 +1,6 @@
 {
     "name": "beebmx/kirby-policy",
-    "version": "2.0.0",
+    "version": "2.1.0",
     "description": "Blueprint Policies for Kirby",
     "license": "MIT",
     "type": "kirby-plugin",

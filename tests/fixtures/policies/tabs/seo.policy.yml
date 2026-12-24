@@ -1,0 +1,9 @@
+label: SEO
+
+fields:
+  description:
+    type: text
+
+  robots:
+    type: text
+    policy: admin

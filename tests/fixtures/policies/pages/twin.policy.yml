@@ -1,0 +1,6 @@
+title: Twin
+
+fields:
+  secret:
+    type: text
+    policy: admin

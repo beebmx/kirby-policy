@@ -1,0 +1,11 @@
+title: Nested
+
+tabs:
+  content:
+    fields:
+      description:
+        type: text
+
+  seo:
+    extends: tabs/robots
+    policy: admin

@@ -81,6 +81,11 @@ jobs:
           extensions: ctype, curl, dom, fileinfo, filter, gd, hash, iconv, intl, json, libxml, mbstring, openssl, SimpleXML, zip
           coverage: none
 
+      # Kirby 4 pins a phpmailer version with open security advisories, which Composer blocks
+      - name: Allow packages with security advisories
+        if: matrix.kirby == '^4.0'
+        run: composer config --json policy.advisories.block false
+
       - name: Select Kirby version
         run: composer require --dev "getkirby/cms:${{ matrix.kirby }}" --no-update --no-interaction
 

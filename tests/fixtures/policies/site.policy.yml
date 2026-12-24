@@ -1,0 +1,9 @@
+title: Policy site
+
+fields:
+  text:
+    type: text
+
+  secret:
+    type: text
+    policy: admin

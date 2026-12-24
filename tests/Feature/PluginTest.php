@@ -1,30 +1,9 @@
 <?php
 
 use Kirby\Cms\App as Kirby;
-use Kirby\Cms\Blueprint;
 use Kirby\Cms\Page;
 use Kirby\Exception\NotFoundException;
 use Kirby\Toolkit\I18n;
-
-function AppWithUser(string $role): Kirby
-{
-    Kirby::$enableWhoops = false;
-
-    return new Kirby([
-        'roots' => [
-            'index' => '/dev/null',
-            'base' => $base = dirname(__DIR__, 2),
-            'blueprints' => $base.'/tests/blueprints',
-            'roles' => $base.'/tests/fixtures/roles',
-            'plugins' => $base.'/tests/fixtures/plugins',
-            'accounts' => $base.'/tests/fixtures/accounts',
-        ],
-        'options' => [
-            'debug' => true,
-        ],
-        'user' => "{$role}@example.com",
-    ]);
-}
 
 // Kirby loads the plugins only once per process, so this test must run first
 it('resolves roles after other plugins register their permissions and translations', function () {
@@ -70,41 +49,6 @@ it('uses the default blueprint without a logged in user', function () {
         ->toBe('pages/default');
 });
 
-function MultilangAppWithUser(string $role): Kirby
-{
-    Kirby::$enableWhoops = false;
-
-    // Kirby 4 and 5 keep loaded blueprints in a static cache shared by every
-    // app in the process; Kirby 6 clears it whenever a new app is created
-    if (! method_exists('Kirby\\Blueprint\\Blueprint', 'reset')) {
-        Blueprint::$loaded = [];
-    }
-
-    return new Kirby([
-        'roots' => [
-            'index' => '/dev/null',
-            'base' => $base = dirname(__DIR__, 2),
-            'blueprints' => $base.'/tests/fixtures/multilang',
-            'roles' => $base.'/tests/fixtures/roles',
-            'accounts' => $base.'/tests/fixtures/accounts',
-            'plugins' => $base.'/tests/fixtures/plugins',
-        ],
-        'options' => [
-            'languages' => true,
-        ],
-        'languages' => [
-            ['code' => 'en', 'name' => 'English', 'default' => true],
-            ['code' => 'de', 'name' => 'Deutsch'],
-        ],
-        'site' => [
-            'children' => [
-                ['slug' => 'article', 'template' => 'article'],
-            ],
-        ],
-        'user' => "{$role}@example.com",
-    ]);
-}
-
 it('applies policies to translated blueprints on multi-language sites', function (string $role, string $language, array $expected) {
     $kirby = MultilangAppWithUser($role);
     $kirby->setCurrentLanguage($language);
@@ -137,3 +81,25 @@ it('applies policies to translated blueprints on multi-language sites', function
         'labels' => ['summary' => 'Zusammenfassung', 'seo' => 'Plugin-Beschriftung'],
     ]],
 ]);
+
+it('uses the blueprints of Kirby replaced by a policy file without a logged in user', function () {
+    $kirby = AppWithPolicies();
+
+    expect($kirby->site()->blueprint()->title())->toBe('Site')
+        ->and($kirby->site()->blueprint()->fields())->not->toHaveKey('secret')
+        ->and(Page::factory(['slug' => 'test', 'template' => 'none'])->blueprint()->title())->toBe('Page');
+});
+
+it('loads the Panel areas without a logged in user', function () {
+    $area = AppWithPolicies()->load()->area('site');
+
+    expect($area)->toBeArray()->toHaveKey('label', 'Site');
+});
+
+it('applies the policies of the site blueprint', function (string $role) {
+    $blueprint = AppWithPolicies("{$role}@example.com")->site()->blueprint();
+
+    expect($blueprint->title())->toBe('Policy site')
+        ->and($blueprint->fields())->toHaveKey('text')
+        ->and(isset($blueprint->fields()['secret']))->toBe($role === 'admin');
+})->with(['admin', 'editor']);

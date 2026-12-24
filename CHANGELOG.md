@@ -2,6 +2,16 @@
 
 All notable changes to `Kirby Policy` will be documented in this file.
 
+## 2.1.0 - 2026-12-24
+
+- Added an AI skill for the package in `.ai/skills/kirby-policy`
+- Fixed a `site.policy.yml` breaking the Panel login
+- Policy files that replace a blueprint of Kirby or another plugin (e.g. `site` or `pages/default`) fall back to it when nobody is logged in or the user has no Panel access
+- Fixed fields hidden by a policy that could be changed or created with uppercase letters or another spelling of their name (e.g. `internalNotes`, or `published-on` for `published_on`)
+- Fixed fields hidden in a reusable policy file (e.g. `tabs/seo.policy.yml`) or in an extended blueprint that could be changed or created
+- Fixed fields blocked for every role when a blueprint exists with and without the suffix
+- Fixed the Kirby 4 jobs of GitHub Actions, blocked by the security advisories of `phpmailer`
+
 ## 2.0.0 - 2026-11-28
 
 - Added support for Kirby@6.x while retaining Kirby@4.x and Kirby@5.x compatibility
